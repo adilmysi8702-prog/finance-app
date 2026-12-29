@@ -189,10 +189,12 @@ function oblState(o,ym){
   if(o.mode==='loan'){
     const left=Math.max(0,o.amount-paidAll);
     const need=Math.min(o.payment||0,left+paidMonth);
-    return{active:!o.closed&&startOk&&(left>0||paidMonth>0),due,remaining:marked?0:Math.max(0,need-paidMonth),marked,left,paid:paidAll,total:o.amount,paidMonth};
+    const active=!o.closed&&startOk&&(left>0||paidMonth>0);
+    return{active,notStarted:!startOk,due,remaining:(!active||marked)?0:Math.max(0,need-paidMonth),marked,left,paid:paidAll,total:o.amount,paidMonth};
   }
   const endOk=!o.end||ymOf(o.end)>=ym;
-  return{active:!o.closed&&startOk&&endOk,due,remaining:marked?0:Math.max(0,o.amount-paidMonth),marked,left:null,paid:paidMonth,total:o.amount,paidMonth};
+  const active=!o.closed&&startOk&&endOk;
+  return{active,notStarted:!startOk,ended:!endOk,due,remaining:(!active||marked)?0:Math.max(0,o.amount-paidMonth),marked,left:null,paid:paidMonth,total:o.amount,paidMonth};
 }
 // обязательства, которые надо закрыть в месяце ym (для разовых — со сроком в этом месяце, просроченные, или без срока)
 function dueList(ym,dir){
@@ -241,9 +243,9 @@ function txRow(t){
   return`<div class="row tap" data-act="editTx" data-id="${t.id}"><div class="ic">${esc(ic)}</div><div class="mid"><b>${esc(name)}</b><span class="muted">${sub}${note}</span></div><div class="amt ${cls}">${sign}${money(t.amount)}</div></div>`;
 }
 function oblRow(o,s,compact){
-  const overdue=s.due&&s.due<today()&&s.remaining>0;
-  const dueTxt=s.due?(overdue?`<span class="tag red">просрочено ${fmtDate(s.due)}</span>`:`<span class="tag">до ${fmtDate(s.due)}</span>`):'';
-  const btn=s.marked&&s.active?'<span class="tag green">✓ оплачено ранее</span>':s.remaining>0&&s.active?`<button type="button" class="btn sm ${o.dir==='out'?'pri':''}" data-act="payObl" data-id="${o.id}">${o.dir==='out'?'Оплатить':'Получено'}</button>`:`<span class="tag green">✓ ${o.mode==='monthly'?'в этом мес.':'закрыто'}</span>`;
+  const overdue=s.active&&s.due&&s.due<today()&&s.remaining>0;
+  const dueTxt=s.active&&s.due?(overdue?`<span class="tag red">просрочено ${fmtDate(s.due)}</span>`:`<span class="tag">до ${fmtDate(s.due)}</span>`):'';
+  const btn=s.marked&&s.active?'<span class="tag green">✓ оплачено ранее</span>':s.remaining>0&&s.active?`<button type="button" class="btn sm ${o.dir==='out'?'pri':''}" data-act="payObl" data-id="${o.id}">${o.dir==='out'?'Оплатить':'Получено'}</button>`:!s.active?`<span class="tag">${o.closed?'закрыто':s.notStarted&&o.start?'с '+MSHORT[+o.start.slice(5,7)-1]+' '+o.start.slice(0,4):s.ended?'завершено':'закрыто'}</span>`:`<span class="tag green">✓ ${o.mode==='monthly'?'в этом мес.':'закрыто'}</span>`;
   let prog='';
   if(!compact&&o.mode!=='monthly'&&o.amount>0){const p=Math.min(100,s.paid/o.amount*100);prog=`<div class="bar"><i style="width:${p}%"></i></div><span class="muted">Выплачено ${money(s.paid)} из ${money(o.amount)} · осталось ${money(s.left)}</span>`}
   return`<div class="row"><div class="mid tap" data-act="editObl" data-id="${o.id}"><b>${esc(o.title)}${dueTxt}</b><span class="muted">${MODE[o.mode]}${s.remaining>0?' · к '+(o.dir==='out'?'оплате ':'получению ')+'<b style="display:inline" class="'+(o.dir==='out'?'out':'in')+'">'+money(s.remaining)+'</b>':''}</span>${prog}${o.mode!=='debt'&&s.active?(s.marked?`<span class="link" data-act="unmarkObl" data-id="${o.id}">отменить отметку</span>`:s.remaining>0&&s.paidMonth===0?`<span class="link" data-act="markObl" data-id="${o.id}">✓ уже оплачено ранее</span>`:''):''}</div>${btn}</div>`;
