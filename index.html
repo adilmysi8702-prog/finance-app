@@ -94,7 +94,8 @@ label.f>span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
 <nav id="nav">
   <button data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Главная</span></button>
   <button data-tab="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Операции</span></button>
-  <button data-tab="obl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Обязательства</span></button>
+  <button data-tab="obl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Платежи</span></button>
+  <button data-tab="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Цели</span></button>
   <button data-tab="rep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Отчёт</span></button>
   <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>Ещё</span></button>
 </nav>
@@ -129,9 +130,10 @@ function defaults(){
       c('Продукты','expense','🛒'),c('Транспорт','expense','🚕'),c('Жильё и коммуналка','expense','🏠'),c('Связь и интернет','expense','📱'),
       c('Кафе','expense','☕'),c('Здоровье','expense','💊'),c('Одежда','expense','👕'),c('Развлечения','expense','🎬'),
       c('Кредиты и долги','expense','🏦'),c('Семья и дети','expense','👨‍👩‍👧'),c('Прочее','expense','📦')],
-    tx:[],obligations:[]};
+    tx:[],obligations:[],goals:[],goalMoves:[]};
 }
-function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.accounts))return d}}catch(e){}return defaults()}
+function norm(d){for(const k of['accounts','categories','tx','obligations','goals','goalMoves'])if(!Array.isArray(d[k]))d[k]=[];d.currency=d.currency||'₸';return d}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.accounts))return norm(d)}}catch(e){}return defaults()}
 let S=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Не удалось сохранить: '+e.message)}}
 let tab='home', YM=ymOf(today()), txFilter='all', oblDir='out';
@@ -180,15 +182,32 @@ function dueList(ym,dir){
     .sort((a,b)=>(a.s.due||'9999').localeCompare(b.s.due||'9999'));
 }
 
+// цели накоплений: деньги лежат на счетах, но зарезервированы под цель
+function goalState(g){
+  const mv=S.goalMoves.filter(m=>m.goal===g.id);
+  const saved=sum(mv,m=>m.amount), curYM=ymOf(today());
+  const thisMonth=sum(mv.filter(m=>ymOf(m.date)===curYM),m=>m.amount);
+  const left=Math.max(0,g.target-saved);
+  let perMonth=null,monthLeft=null,late=false;
+  if(g.deadline&&left>0){
+    const[cy,cm]=curYM.split('-').map(Number),[dy,dm]=g.deadline.split('-').map(Number);
+    const monthsLeft=(dy-cy)*12+(dm-cm)+1;
+    late=g.deadline<today();
+    if(monthsLeft>=1&&!late){perMonth=Math.ceil(Math.max(0,g.target-(saved-thisMonth))/monthsLeft);monthLeft=Math.max(0,perMonth-thisMonth)}
+  }
+  return{saved,left,pct:g.target>0?Math.min(100,Math.max(0,saved/g.target*100)):0,thisMonth,perMonth,monthLeft,late,done:saved>=g.target};
+}
+const reservedTotal=()=>sum(S.goals.filter(g=>!g.closed),g=>Math.max(0,goalState(g).saved));
+
 /* ---------- навигация ---------- */
-const TITLES={home:'Главная',tx:'Операции',obl:'Обязательства',rep:'Отчёт',more:'Ещё'};
+const TITLES={home:'Главная',tx:'Операции',obl:'Обязательства',goals:'Цели',rep:'Отчёт',more:'Ещё'};
 function go(t){tab=t;render();window.scrollTo(0,0)}
 function render(){
   $('#title').textContent=TITLES[tab];
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#monthbar').classList.toggle('hidden',tab==='more');
+  $('#monthbar').classList.toggle('hidden',tab==='more'||tab==='goals');
   const[y,m]=YM.split('-');$('#mLabel').textContent=MONTHS[+m-1]+' '+y;
-  $('#view').innerHTML=({home:vHome,tx:vTx,obl:vObl,rep:vRep,more:vMore})[tab]();
+  $('#view').innerHTML=({home:vHome,tx:vTx,obl:vObl,goals:vGoals,rep:vRep,more:vMore})[tab]();
 }
 
 /* ---------- экраны ---------- */
@@ -209,17 +228,42 @@ function oblRow(o,s,compact){
   if(!compact&&o.mode!=='monthly'&&o.amount>0){const p=Math.min(100,s.paid/o.amount*100);prog=`<div class="bar"><i style="width:${p}%"></i></div><span class="muted">Выплачено ${money(s.paid)} из ${money(o.amount)} · осталось ${money(s.left)}</span>`}
   return`<div class="row"><div class="mid tap" data-act="editObl" data-id="${o.id}"><b>${esc(o.title)}${dueTxt}</b><span class="muted">${MODE[o.mode]}${s.remaining>0?' · к '+(o.dir==='out'?'оплате ':'получению ')+'<b style="display:inline" class="'+(o.dir==='out'?'out':'in')+'">'+money(s.remaining)+'</b>':''}</span>${prog}</div>${btn}</div>`;
 }
+function goalCard(g,s,compact){
+  let tag='';
+  if(s.done)tag='<span class="tag green">✓ достигнута</span>';
+  else if(s.late)tag='<span class="tag red">срок прошёл</span>';
+  else if(g.deadline)tag=`<span class="tag">до ${fmtDate(g.deadline)}</span>`;
+  let plan='';
+  if(!compact&&!s.done){
+    if(s.perMonth!=null)plan=`<span class="muted">Откладывать ${money(s.perMonth)}/мес · в этом месяце ${s.monthLeft>0?'ещё <b style="display:inline">'+money(s.monthLeft)+'</b>':'выполнено ✓'}</span>`;
+    else plan=`<span class="muted">Осталось накопить ${money(s.left)}</span>`;
+  }
+  const btn=g.closed?'':`<button type="button" class="btn sm pri" data-act="goalIn" data-id="${g.id}">+ Отложить</button>`;
+  return`<div class="row"><div class="ic">${esc(g.icon||'🎯')}</div><div class="mid tap" data-act="editGoal" data-id="${g.id}"><b>${esc(g.title)}${tag}</b><span class="muted">${money(s.saved)} из ${money(g.target)} · ${Math.round(s.pct)}%</span><div class="bar"><i style="width:${s.pct}%"></i></div>${plan}</div>${btn}</div>`;
+}
+function vGoals(){
+  const act=S.goals.filter(g=>!g.closed).map(g=>({g,s:goalState(g)}));
+  const arc=S.goals.filter(g=>g.closed).map(g=>({g,s:goalState(g)}));
+  const res=sum(act,x=>Math.max(0,x.s.saved)),tgt=sum(act,x=>x.g.target),need=sum(act,x=>x.s.monthLeft||0);
+  let h=`<div class="card"><span class="muted">Отложено на цели</span><div class="big">${money(res)}</div><span class="muted">из ${money(tgt)}${need>0?' · в этом месяце нужно отложить ещё '+money(need):''}</span></div>
+  <button type="button" class="btn wide" data-act="newGoal" style="margin-bottom:12px">+ Новая цель</button>`;
+  h+=act.length?`<div class="card">${act.map(x=>goalCard(x.g,x.s)).join('')}</div>`:`<div class="empty">Добавьте цель: подушка безопасности, отпуск, машина, ремонт…<br><br>Отложенные деньги остаются на ваших счетах, но не считаются «свободными».</div>`;
+  if(arc.length)h+=`<div class="day">Завершённые</div><div class="card">${arc.map(x=>goalCard(x.g,x.s,true)).join('')}</div>`;
+  return h;
+}
 function vHome(){
   const bal=totalBalance(),mt=monthTx(YM);
   const inc=sum(mt.filter(t=>t.type==='income'),t=>t.amount),exp=sum(mt.filter(t=>t.type==='expense'),t=>t.amount);
   const pay=dueList(YM,'out'),get=dueList(YM,'in');
   const toPay=sum(pay,x=>x.s.remaining),toGet=sum(get,x=>x.s.remaining);
-  const free=bal-toPay;
+  const reserved=reservedTotal();
+  const free=bal-toPay-reserved;
+  const goalsAct=S.goals.filter(g=>!g.closed).map(g=>({g,s:goalState(g)}));
   const debtOut=sum(S.obligations.filter(o=>o.dir==='out'&&o.mode!=='monthly'&&!o.closed),o=>oblState(o,YM).left||0);
   const debtIn=sum(S.obligations.filter(o=>o.dir==='in'&&o.mode!=='monthly'&&!o.closed),o=>oblState(o,YM).left||0);
   return`
   <div class="card"><span class="muted">Все деньги на счетах</span><div class="big">${money(bal)}</div>
-    <div class="row" style="border-top:1px solid var(--line);margin-top:8px"><div class="mid"><b>Свободно после обязательств</b><span class="muted">баланс − платежи к оплате за ${MONTHS[+YM.slice(5)-1].toLowerCase()}</span></div><div class="amt ${free<0?'out':'in'}">${money(free)}</div></div>
+    <div class="row" style="border-top:1px solid var(--line);margin-top:8px"><div class="mid"><b>Свободно</b><span class="muted">платежи за ${MONTHS[+YM.slice(5)-1].toLowerCase()}: −${money(toPay)}${reserved>0?' · на цели: −'+money(reserved):''}</span></div><div class="amt ${free<0?'out':'in'}">${money(free)}</div></div>
   </div>
   <div class="grid2">
     <div class="card kpi"><span class="muted">Доход за месяц</span><b class="in">${money(inc)}</b></div>
@@ -230,6 +274,7 @@ function vHome(){
   <div class="card" style="margin-top:12px"><h3>Платежи в этом месяце <small class="tap" data-act="go" data-tab="obl">все ›</small></h3>
     ${pay.length?pay.slice(0,6).map(x=>oblRow(x.o,x.s,true)).join(''):'<div class="muted">Неоплаченных обязательств нет 👍</div>'}
   </div>
+  ${goalsAct.length?`<div class="card"><h3>Цели <small class="tap" data-act="go" data-tab="goals">все ›</small></h3>${goalsAct.slice(0,3).map(x=>goalCard(x.g,x.s,true)).join('')}</div>`:''}
   ${get.length?`<div class="card"><h3>Мне должны заплатить</h3>${get.slice(0,4).map(x=>oblRow(x.o,x.s,true)).join('')}</div>`:''}
   <div class="card"><h3>Счета <small class="tap" data-act="go" data-tab="more">управлять ›</small></h3>
     ${S.accounts.map(a=>`<div class="row"><div class="ic">${a.icon?esc(a.icon):'💳'}</div><div class="mid"><b>${esc(a.name)}</b></div><div class="amt">${money(accBalance(a.id))}</div></div>`).join('')}
@@ -335,7 +380,7 @@ function txForm(t,pre){
       save();closeSheet();YM=ymOf(rec.date);render();toast('Сохранено');
     };
     const d=f.querySelector('#del');if(d)d.onclick=()=>{if(confirm('Удалить операцию?')){S.tx=S.tx.filter(x=>x.id!==t.id);save();closeSheet();render()}};
-    if(isNew&&!pre)setTimeout(()=>f.amount.focus(),50);
+    if(isNew&&!pre)setTimeout(()=>f.amount?.focus(),50);
   });
 }
 
@@ -422,6 +467,63 @@ function catForm(c){
   });
 }
 
+function goalForm(g){
+  const isNew=!g;g=g||{title:'',icon:'🎯',target:'',deadline:'',note:'',closed:false};
+  const s=isNew?null:goalState(g);
+  const hist=isNew?[]:S.goalMoves.filter(m=>m.goal===g.id).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+  openSheet(`<h2>${isNew?'Новая цель':'Цель'}</h2>
+  ${isNew?'':`<div class="card" style="background:var(--bg);box-shadow:none"><span class="muted">Накоплено</span><div class="big">${money(s.saved)}</div><div class="bar"><i style="width:${s.pct}%"></i></div><div class="actions" style="margin-top:10px"><button type="button" class="btn pri" id="gIn" style="flex:1">+ Отложить</button><button type="button" class="btn" id="gOut" style="flex:1">− Снять</button></div></div>`}
+  <label class="f"><span>Название</span><input name="title" value="${esc(g.title)}" placeholder="Подушка безопасности, отпуск, машина…"></label>
+  <label class="f"><span>Значок (эмодзи)</span><input name="icon" value="${esc(g.icon||'')}" maxlength="4"></label>
+  <label class="f"><span>Сколько нужно накопить, ${esc(S.currency)}</span><input name="target" inputmode="decimal" value="${g.target===''?'':r2(g.target)}"></label>
+  <label class="f"><span>К какой дате (необязательно)</span><input name="deadline" type="date" value="${g.deadline||''}"></label>
+  <label class="f"><span>Заметка</span><input name="note" value="${esc(g.note)}"></label>
+  ${isNew?'':`<label class="check"><input type="checkbox" name="closed" ${g.closed?'checked':''}> Цель завершена (деньги больше не резервируются)</label>`}
+  ${hist.length?`<div class="muted" style="margin:4px 0">История</div>${hist.map(m=>`<div class="row tap" data-mv="${m.id}"><div class="mid"><b>${fmtDate(m.date)}</b><span class="muted">${esc(m.note||'')}</span></div><div class="amt ${m.amount<0?'out':'in'}">${m.amount<0?'−':'+'}${money(Math.abs(m.amount))}</div></div>`).join('')}`:''}
+  <div class="actions" style="margin-top:12px">${isNew?'':'<button type="button" class="btn del" id="del">Удалить</button>'}<button type="button" class="btn" id="cancel">Отмена</button><button type="button" class="btn pri" id="ok">Сохранить</button></div>`,f=>{
+    f.querySelector('#cancel').onclick=closeSheet;
+    if(!isNew){
+      f.querySelector('#gIn').onclick=()=>{closeSheet();goalMoveForm(g,1)};
+      f.querySelector('#gOut').onclick=()=>{closeSheet();goalMoveForm(g,-1)};
+      f.querySelectorAll('[data-mv]').forEach(r=>r.onclick=()=>{const m=S.goalMoves.find(x=>x.id===r.dataset.mv);closeSheet();goalMoveForm(g,m.amount<0?-1:1,m)});
+    }
+    f.querySelector('#ok').onclick=()=>{
+      const title=f.title.value.trim(),target=r2(num(f.target.value));
+      if(!title){toast('Введите название');return}
+      if(target<=0){toast('Укажите сумму цели');return}
+      const rec={id:g.id||uid(),title,icon:f.icon.value.trim(),target,deadline:f.deadline.value,note:f.note.value.trim(),closed:!!(f.closed&&f.closed.checked)};
+      if(isNew)S.goals.push(rec);else S.goals[S.goals.findIndex(x=>x.id===g.id)]=rec;
+      save();closeSheet();render();toast('Сохранено');
+    };
+    const d=f.querySelector('#del');if(d)d.onclick=()=>{if(confirm('Удалить цель и её историю? Деньги на счетах не изменятся.')){S.goals=S.goals.filter(x=>x.id!==g.id);S.goalMoves=S.goalMoves.filter(m=>m.goal!==g.id);save();closeSheet();render()}};
+  });
+}
+function goalMoveForm(g,sign,m){
+  const isNew=!m,s=goalState(g);
+  const suggest=sign>0?(s.monthLeft||''):'';
+  openSheet(`<h2>${sign>0?'Отложить на цель':'Снять с цели'}</h2>
+  <p class="muted">${esc(g.icon||'🎯')} ${esc(g.title)} · накоплено ${money(s.saved)} из ${money(g.target)}</p>
+  <label class="f"><span>Сумма, ${esc(S.currency)}</span><input class="amount" name="amount" inputmode="decimal" placeholder="0" value="${m?r2(Math.abs(m.amount)):suggest?r2(suggest):''}"></label>
+  <label class="f"><span>Дата</span><input type="date" name="date" value="${m?m.date:today()}"></label>
+  <label class="f"><span>Комментарий</span><input name="note" value="${esc(m?.note||'')}" placeholder="необязательно"></label>
+  ${sign<0?'<p class="muted">Снятие освобождает деньги: они снова считаются свободными. Если потратили — внесите расход в «Операциях».</p>':'<p class="muted">Деньги остаются на ваших счетах, но перестают считаться свободными.</p>'}
+  <div class="actions">${isNew?'':'<button type="button" class="btn del" id="del">Удалить</button>'}<button type="button" class="btn" id="cancel">Отмена</button><button type="button" class="btn pri" id="ok">Сохранить</button></div>`,f=>{
+    f.querySelector('#cancel').onclick=closeSheet;
+    f.querySelector('#ok').onclick=()=>{
+      const amount=r2(num(f.amount.value));
+      if(amount<=0){toast('Укажите сумму');f.amount.focus();return}
+      if(!f.date.value){toast('Укажите дату');return}
+      const avail=s.saved-(m&&m.amount<0?m.amount:0);
+      if(sign<0&&amount>avail+0.001){toast('На цели только '+money(avail));return}
+      const rec={id:m?.id||uid(),ts:m?.ts||Date.now(),goal:g.id,amount:sign*amount,date:f.date.value,note:f.note.value.trim()};
+      if(isNew)S.goalMoves.push(rec);else S.goalMoves[S.goalMoves.findIndex(x=>x.id===m.id)]=rec;
+      save();closeSheet();render();toast(sign>0?'Отложено':'Снято');
+    };
+    const d=f.querySelector('#del');if(d)d.onclick=()=>{if(confirm('Удалить запись?')){S.goalMoves=S.goalMoves.filter(x=>x.id!==m.id);save();closeSheet();render()}};
+    if(isNew)setTimeout(()=>f.amount?.focus(),50);
+  });
+}
+
 /* ---------- резервные копии ---------- */
 async function exportData(){
   const name='finance-backup-'+today()+'.json';
@@ -434,7 +536,7 @@ $('#importFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{const d=JSON.parse(await file.text());if(!d||!Array.isArray(d.accounts)||!Array.isArray(d.tx))throw new Error('не тот формат');
     if(!confirm(`Заменить текущие данные копией? (${d.tx.length} операций, ${(d.obligations||[]).length} обязательств)`))return;
-    d.obligations=d.obligations||[];d.categories=d.categories||[];d.currency=d.currency||'₸';S=d;save();render();toast('Данные восстановлены')}
+    S=norm(d);save();render();toast('Данные восстановлены')}
   catch(err){toast('Ошибка файла: '+err.message)}
 };
 
@@ -452,6 +554,9 @@ document.addEventListener('click',e=>{
     case'payObl':{const o=S.obligations.find(x=>x.id===id),s=oblState(o,YM);
       const date=YM===ymOf(today())?today():(s.due||YM+'-01');
       txForm(null,{type:o.dir==='out'?'expense':'income',amount:s.remaining,obl:o.id,category:o.cat||'',note:o.title,date});break}
+    case'newGoal':goalForm();break;
+    case'editGoal':goalForm(S.goals.find(g=>g.id===id));break;
+    case'goalIn':goalMoveForm(S.goals.find(g=>g.id===id),1);break;
     case'newAcc':accForm();break;
     case'editAcc':accForm(acc(id));break;
     case'newCat':catForm();break;
