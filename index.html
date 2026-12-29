@@ -26,7 +26,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bar);-webkit-backdrop-fi
 .month{display:flex;align-items:center;justify-content:space-between;margin-top:8px;background:var(--chip);border-radius:9px;padding:2px}
 .month button{border:0;background:none;width:44px;height:30px;font-size:22px;line-height:1;color:var(--accent);cursor:pointer}
 .month span{flex:1;text-align:center;font-size:15px;font-weight:600}
-main{padding:16px 16px calc(100px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+main{padding:16px 16px calc(160px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .card{background:var(--card);border-radius:12px;padding:12px 16px;margin-bottom:20px}
 .card h3{margin:2px 0 8px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
 .card h3 small{font-weight:400;color:var(--accent);font-size:15px;cursor:pointer}
@@ -98,27 +98,56 @@ input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:51p
 input[type=checkbox]::before{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
 input[type=checkbox]:checked{background:var(--in)}
 input[type=checkbox]:checked::before{transform:translateX(20px)}
-#toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(40,40,40,.88);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(40,40,40,.88);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 .hidden{display:none!important}
+/* фон и стекло */
+body{background:transparent}
+#bg{position:fixed;inset:0;z-index:-1;background-size:cover;background-position:center;background-repeat:no-repeat;pointer-events:none}
+#bg::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.12)}
+#bg.photo::after{background:rgba(255,255,255,.38)}
+body.has-bg{--card:rgba(255,255,255,.6);--bar:rgba(255,255,255,.5);--chip:rgba(255,255,255,.45);--seg:rgba(255,255,255,.95)}
+@media (prefers-color-scheme:dark){#bg::after{background:rgba(0,0,0,.22)}#bg.photo::after{background:rgba(0,0,0,.48)}body.has-bg{--card:rgba(28,28,30,.55);--bar:rgba(18,18,20,.55);--chip:rgba(60,60,67,.5);--seg:rgba(99,99,102,.9)}}
+body.has-bg .card,body.has-bg main .btn,body.has-bg .seg,body.has-bg .month{-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px)}
+body.has-bg .day,body.has-bg .empty{color:var(--text);opacity:.75}
+body.has-bg header{border-bottom-color:transparent}
+/* главная — в центре таб-бара */
+nav{overflow:visible}
+nav button.homebtn{position:relative}
+nav .hb{display:grid;place-items:center;width:58px;height:58px;margin:-26px auto 1px;border-radius:29px;background:linear-gradient(145deg,#7d7aff,#5856d6);color:#fff;box-shadow:0 6px 18px rgba(88,86,214,.35),0 0 0 4px var(--bar)}
+nav .hb svg{width:28px;height:28px}
+nav button.homebtn.on{color:#5856d6}
+nav button.homebtn:not(.on) .hb{background:linear-gradient(145deg,#a5a3ff,#7d7aff)}
+@media (prefers-color-scheme:dark){nav button.homebtn.on{color:#7d7aff}}
+/* быстрая кнопка + */
+.fab{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:7;width:56px;height:56px;border-radius:28px;border:0;background:linear-gradient(145deg,#4cd964,#28b44a);color:#fff;font-size:32px;font-weight:300;line-height:56px;padding:0;box-shadow:0 6px 16px rgba(40,180,74,.4);cursor:pointer}
+.fab:active,.hb:active{transform:scale(.94)}
+/* выбор фона */
+.bgs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:6px}
+.bgs button{border:0;padding:0;background:none;font-size:12px;color:var(--text);cursor:pointer;text-align:center}
+.bgs i{display:block;aspect-ratio:3/4;border-radius:12px;margin-bottom:4px;background:var(--bg);background-size:cover;background-position:center;border:2.5px solid var(--line)}
+.bgs .on i{border-color:var(--accent)}
+.bgs .ph i{display:grid;place-items:center;font-style:normal;font-size:24px}
 .link{display:block;width:fit-content;margin-top:4px;font-size:14px;color:var(--accent);cursor:pointer}
 </style>
 </head>
 <body>
 <header>
-  <div class="hrow"><div class="title" id="title">Главная</div><button class="addbtn" id="fab" aria-label="Добавить операцию">+</button></div>
+  <div class="hrow"><div class="title" id="title">Главная</div><button class="addbtn" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   <div class="month" id="monthbar"><button id="mPrev" aria-label="Предыдущий месяц">‹</button><span id="mLabel"></span><button id="mNext" aria-label="Следующий месяц">›</button></div>
 </header>
 <main id="view"></main>
+<div id="bg"></div>
+<button class="fab" id="fab" aria-label="Добавить операцию">+</button>
 <nav id="nav">
-  <button data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Главная</span></button>
   <button data-tab="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Операции</span></button>
   <button data-tab="obl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Платежи</span></button>
+  <button data-tab="home" class="homebtn"><span class="hb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span>Главная</span></button>
   <button data-tab="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Цели</span></button>
   <button data-tab="rep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Отчёт</span></button>
-  <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>Ещё</span></button>
 </nav>
 <dialog id="sheet"><form method="dialog" id="sheetForm" autocomplete="off"></form></dialog>
+<input type="file" id="photoFile" accept="image/*" class="hidden">
 <input type="file" id="importFile" accept="application/json,.json" class="hidden">
 <div id="toast"></div>
 <script>
@@ -221,8 +250,35 @@ function goalState(g){
 }
 const reservedTotal=()=>sum(S.goals.filter(g=>!g.closed),g=>Math.max(0,goalState(g).saved));
 
+/* ---------- фоны ---------- */
+const mesh=(base,...spots)=>spots.map(([x,y,c,r])=>`radial-gradient(at ${x}% ${y}%, ${c} 0, transparent ${r||50}%)`).join(',')+','+base;
+const waves=(top,bot,c1,c2,c3)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${top}'/><stop offset='1' stop-color='${bot}'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><path d='M0 470 C110 410 230 540 400 450 V800 H0Z' fill='${c1}' opacity='.5'/><path d='M0 570 C130 510 260 640 400 560 V800 H0Z' fill='${c2}' opacity='.55'/><path d='M0 680 C140 620 260 740 400 670 V800 H0Z' fill='${c3}' opacity='.65'/></svg>`)}") center/cover`;
+const BGS={
+  none:{name:'Без фона',light:'',dark:''},
+  aurora:{name:'Аврора',light:mesh('#eceeff',[15,10,'#a0c4ff'],[90,8,'#ffc6ff',45],[80,75,'#bdb2ff'],[5,95,'#9bf6ff']),dark:mesh('#07071a',[15,10,'#2b59c3'],[90,10,'#7b2cbf',45],[75,85,'#3a0ca3'],[0,95,'#0b6e99'])},
+  mint:{name:'Мята',light:mesh('#eafff4',[15,8,'#b9fbc0'],[95,30,'#98f5e1',45],[45,100,'#8eecf5',55]),dark:mesh('#03120d',[10,8,'#0b6e4f'],[95,40,'#08415c'],[40,100,'#1b5e3b',55])},
+  sunset:{name:'Закат',light:mesh('#fff1e6',[10,8,'#ffd6a5'],[95,20,'#ffadad',45],[60,95,'#cdb4db',55]),dark:mesh('#120a12',[10,0,'#7a2e3a'],[100,30,'#5b2a86'],[40,100,'#a14a1f'])},
+  gold:{name:'Золото',light:mesh('#fbf7ee',[85,0,'#ffe8a3'],[0,55,'#fbe3c4'],[95,100,'#e9d8a6']),dark:mesh('#100d06',[85,0,'#6b5216'],[0,55,'#4a2f12'],[95,100,'#3d3412'])},
+  waves:{name:'Волны',light:waves('#f2f6ff','#dce8ff','#93c5fd','#60a5fa','#3b82f6'),dark:waves('#050b1f','#0b1736','#1e3a8a','#1d4ed8','#2563eb')},
+  ocean:{name:'Океан',light:mesh('#e8f7ff',[0,0,'#a5f3fc'],[100,15,'#bae6fd',45],[50,100,'#c7d2fe',55]),dark:mesh('#020c14',[0,0,'#0e7490'],[100,20,'#1e40af',45],[50,100,'#155e75',55])}
+};
+const BG_KEYS=Object.keys(BGS);
+const PHOTO_KEY='fin.bgphoto';
+const isDark=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+function bgValue(k){
+  if(k==='photo'){let ph='';try{ph=localStorage.getItem(PHOTO_KEY)||''}catch(e){}return ph?`url("${ph}") center/cover`:''}
+  const b=BGS[k];return b?(isDark()?b.dark:b.light):'';
+}
+function applyBg(){
+  const k=S.bg||'none',v=bgValue(k),el=$('#bg');
+  el.style.background=v||'none';el.classList.toggle('photo',k==='photo');
+  document.body.classList.toggle('has-bg',!!v);
+}
+function loadPhoto(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const max=1400,k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>rej(new Error('не удалось открыть фото'));img.src=URL.createObjectURL(file)})}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{applyBg();render()});
+
 /* ---------- навигация ---------- */
-const TITLES={home:'Главная',tx:'Операции',obl:'Обязательства',goals:'Цели',rep:'Отчёт',more:'Ещё'};
+const TITLES={home:'Главная',tx:'Операции',obl:'Обязательства',goals:'Цели',rep:'Отчёт',more:'Настройки'};
 function go(t){tab=t;render();window.scrollTo(0,0)}
 function render(){
   $('#title').textContent=TITLES[tab];
@@ -230,6 +286,7 @@ function render(){
   $('#monthbar').classList.toggle('hidden',tab==='more'||tab==='goals');
   const[y,m]=YM.split('-');$('#mLabel').textContent=MONTHS[+m-1]+' '+y;
   $('#view').innerHTML=({home:vHome,tx:vTx,obl:vObl,goals:vGoals,rep:vRep,more:vMore})[tab]();
+  document.querySelectorAll('[data-bgv]').forEach(el=>{const v=bgValue(el.dataset.bgv);if(v)el.style.background=v;el.style.backgroundSize='cover';el.style.backgroundPosition='center'});
 }
 
 /* ---------- экраны ---------- */
@@ -346,6 +403,9 @@ function vMore(){
     ${S.accounts.map(a=>`<div class="row tap" data-act="editAcc" data-id="${a.id}"><div class="ic">${a.icon?esc(a.icon):'💳'}</div><div class="mid"><b>${esc(a.name)}</b><span class="muted">нач. остаток ${money(num(a.initial))}</span></div><div class="amt">${money(accBalance(a.id))}</div></div>`).join('')}</div>
   <div class="card"><h3>Категории <small class="tap" data-act="newCat">+ добавить</small></h3>
     ${['expense','income'].map(k=>`<div class="muted" style="margin:6px 0 2px">${k==='expense'?'Расходы':'Доходы'}</div>`+S.categories.filter(c=>c.kind===k).map(c=>`<div class="row tap" data-act="editCat" data-id="${c.id}"><div class="ic">${esc(c.icon||'•')}</div><div class="mid"><b>${esc(c.name)}</b></div></div>`).join('')).join('')}</div>
+  <div class="card"><h3>Фон</h3>
+    <div class="bgs">${BG_KEYS.map(k=>`<button type="button" class="${S.bg===k||(!S.bg&&k==='none')?'on':''}" data-act="setBg" data-k="${k}"><i data-bgv="${k}"></i>${BGS[k].name}</button>`).join('')}<button type="button" class="ph ${S.bg==='photo'?'on':''}" data-act="pickPhoto"><i ${S.bg==='photo'?'data-bgv="photo"':''}>${S.bg==='photo'?'':'📷'}</i>Своё фото</button></div>
+  </div>
   <div class="card"><h3>Данные</h3>
     <label class="f"><span>Валюта (символ)</span><input id="curInput" value="${esc(S.currency)}" maxlength="5"></label>
     <div class="actions" style="flex-wrap:wrap"><button type="button" class="btn" data-act="export">⬇ Резервная копия</button><button type="button" class="btn" data-act="import">⬆ Восстановить</button></div>
@@ -651,6 +711,8 @@ document.addEventListener('click',e=>{
     case'editAcc':accForm(acc(id));break;
     case'newCat':catForm();break;
     case'editCat':catForm(cat(id));break;
+    case'setBg':S.bg=el.dataset.k;save();applyBg();render();break;
+    case'pickPhoto':$('#photoFile').click();break;
     case'export':exportData();break;
     case'import':$('#importFile').click();break;
     case'wipe':if(confirm('Удалить ВСЕ данные без возможности восстановления? Сначала сделайте резервную копию.')&&confirm('Точно удалить?')){S=defaults();save();render();toast('Данные удалены')}break;
@@ -659,10 +721,15 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='curInput'){S.currency=e.target.value.trim()||'₸';save();render()}});
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.tab)};
 $('#fab').onclick=()=>txForm();
+$('#gear').onclick=()=>go('more');
+$('#photoFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{const url=await loadPhoto(file);localStorage.setItem(PHOTO_KEY,url);S.bg='photo';save();applyBg();render();toast('Фон установлен')}
+  catch(err){toast('Не удалось: '+err.message)}};
 $('#mPrev').onclick=()=>{YM=addMonth(YM,-1);render()};
 $('#mNext').onclick=()=>{YM=addMonth(YM,1);render()};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 
+applyBg();
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
