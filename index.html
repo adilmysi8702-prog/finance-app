@@ -178,7 +178,7 @@ function defaults(){
       c('Продукты','expense','🛒'),c('Транспорт','expense','🚕'),c('Жильё и коммуналка','expense','🏠'),c('Связь и интернет','expense','📱'),
       c('Кафе','expense','☕'),c('Здоровье','expense','💊'),c('Одежда','expense','👕'),c('Развлечения','expense','🎬'),
       c('Кредиты и долги','expense','🏦'),c('Семья и дети','expense','👨‍👩‍👧'),c('Прочее','expense','📦')],
-    tx:[],obligations:[],goals:[],goalMoves:[],oblMarks:[]};
+    tx:[],obligations:[],goals:[],goalMoves:[],oblMarks:[],bg:'aurora'};
 }
 function norm(d){for(const k of['accounts','categories','tx','obligations','goals','goalMoves','oblMarks'])if(!Array.isArray(d[k]))d[k]=[];d.currency=d.currency||'₸';return d}
 function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.accounts))return norm(d)}}catch(e){}return defaults()}
@@ -270,7 +270,7 @@ function bgValue(k){
   const b=BGS[k];return b?(isDark()?b.dark:b.light):'';
 }
 function applyBg(){
-  const k=S.bg||'none',v=bgValue(k),el=$('#bg');
+  const k=S.bg||'aurora',v=bgValue(k),el=$('#bg');
   el.style.background=v||'none';el.classList.toggle('photo',k==='photo');
   document.body.classList.toggle('has-bg',!!v);
 }
@@ -404,7 +404,7 @@ function vMore(){
   <div class="card"><h3>Категории <small class="tap" data-act="newCat">+ добавить</small></h3>
     ${['expense','income'].map(k=>`<div class="muted" style="margin:6px 0 2px">${k==='expense'?'Расходы':'Доходы'}</div>`+S.categories.filter(c=>c.kind===k).map(c=>`<div class="row tap" data-act="editCat" data-id="${c.id}"><div class="ic">${esc(c.icon||'•')}</div><div class="mid"><b>${esc(c.name)}</b></div></div>`).join('')).join('')}</div>
   <div class="card"><h3>Фон</h3>
-    <div class="bgs">${BG_KEYS.map(k=>`<button type="button" class="${S.bg===k||(!S.bg&&k==='none')?'on':''}" data-act="setBg" data-k="${k}"><i data-bgv="${k}"></i>${BGS[k].name}</button>`).join('')}<button type="button" class="ph ${S.bg==='photo'?'on':''}" data-act="pickPhoto"><i ${S.bg==='photo'?'data-bgv="photo"':''}>${S.bg==='photo'?'':'📷'}</i>Своё фото</button></div>
+    <div class="bgs">${BG_KEYS.map(k=>`<button type="button" class="${(S.bg||'aurora')===k?'on':''}" data-act="setBg" data-k="${k}"><i data-bgv="${k}"></i>${BGS[k].name}</button>`).join('')}<button type="button" class="ph ${S.bg==='photo'?'on':''}" data-act="pickPhoto"><i ${S.bg==='photo'?'data-bgv="photo"':''}>${S.bg==='photo'?'':'📷'}</i>Своё фото</button></div>
   </div>
   <div class="card"><h3>Данные</h3>
     <label class="f"><span>Валюта (символ)</span><input id="curInput" value="${esc(S.currency)}" maxlength="5"></label>
